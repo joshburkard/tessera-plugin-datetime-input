@@ -1,0 +1,30 @@
+id: datetime_input
+version: 0.1.0
+api: "0.12"
+icon: calendar
+maintainer: josuaburkard-sd
+license: MIT
+stage: beta
+topics: [time, home]
+requires:
+  esphome: 2026.6.2
+boards: any
+flash_kb: 8
+attributes: [ai-developed]
+
+tiles:
+  - id: datetime
+    name: tile_name
+    sizes: { min: 1x1, max: 9x9 }
+    memory: 1500
+    domains: [input_datetime]
+    attributes: [has_date, has_time]
+    example: tile_example
+    preview: { title: "{name}", value: "{state}" }
+
+cards:
+  - { id: editor, name: card_name, wide: true }
+
+permissions:
+  read_entities: [input_datetime]
+  home_assistant_actions: [input_datetime.set_datetime]

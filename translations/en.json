@@ -1,0 +1,25 @@
+{
+  "_meta": { "name": "English" },
+  "screen": {
+    "choose_entity": "Choose a date/time helper",
+    "waiting": "Waiting for Home Assistant",
+    "unavailable": "Unavailable",
+    "invalid": "Invalid date/time",
+    "changed": "Changed in Home Assistant",
+    "send_failed": "Could not send",
+    "year": "Year",
+    "month": "Month",
+    "day": "Day",
+    "hour": "Hour",
+    "minute": "Minute",
+    "second": "Second",
+    "save": "Save"
+  },
+  "app": {
+    "name": "Date and time input",
+    "summary": "View and set a Home Assistant date and/or time helper.",
+    "tile_name": "Date and time",
+    "tile_example": "2026-12-22 07:30:00",
+    "card_name": "Edit date and time"
+  }
+}
