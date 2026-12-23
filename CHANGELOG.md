@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Distinguish normal and large value layouts and show custom text when the tile has room.
+- Add icon and pastel-color choices while preserving previous icon and blue-background settings.
+
 ## 0.2.0
 
 - Add tile display, text, tap, icon, background, and date/time format options.

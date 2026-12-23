@@ -1,5 +1,5 @@
 id: datetime_input
-version: 0.2.0
+version: 0.2.1
 api: "0.30"
 icon: calendar
 maintainer: joshburkard
@@ -48,8 +48,36 @@ tiles:
           - { value: automatic, label: tap_automatic }
           - { value: control, label: tap_control }
           - { value: view_only, label: tap_view_only }
-      - { id: icon, kind: text, label: opt_icon, hint: opt_icon_hint, default: "" }
-      - { id: pastel, kind: toggle, label: opt_pastel, default: false }
+      - id: icon_choice
+        kind: choice
+        label: opt_icon
+        default: legacy
+        choices:
+          - { value: legacy, label: icon_legacy }
+          - { value: none, label: icon_none }
+          - { value: calendar, label: icon_calendar }
+          - { value: clock-outline, label: icon_clock }
+          - { value: alarm, label: icon_alarm }
+          - { value: timer-outline, label: icon_timer }
+          - { value: bell-ring, label: icon_bell }
+      - id: pastel_color
+        kind: choice
+        label: opt_pastel_color
+        default: legacy
+        choices:
+          - { value: legacy, label: color_legacy }
+          - { value: none, label: color_none }
+          - { value: red, label: color_red }
+          - { value: orange, label: color_orange }
+          - { value: yellow, label: color_yellow }
+          - { value: green, label: color_green }
+          - { value: mint, label: color_mint }
+          - { value: blue, label: color_blue }
+          - { value: purple, label: color_purple }
+          - { value: pink, label: color_pink }
+          - { value: gray, label: color_gray }
+      - { id: icon, kind: text, label: opt_custom_icon, hint: opt_icon_hint, default: "", group: legacy_settings }
+      - { id: pastel, kind: toggle, label: opt_pastel, default: false, group: legacy_settings }
       - id: date_format
         kind: choice
         label: opt_date_format

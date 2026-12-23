@@ -17,6 +17,21 @@ tiles:
     sizes: [1x1, 2x1]
     options: { display: large, second_line: custom, custom_text: Good morning, time_format: "12", seconds: true, icon: "mdi:calendar", pastel: true }
   - tile: datetime
+    name: Normal alarm
+    entity: input_datetime.alarm
+    sizes: [1x1, 2x1, 2x2]
+    options: { second_line: custom, custom_text: Morning, icon_choice: alarm, pastel_color: green }
+  - tile: datetime
+    name: Large alarm
+    entity: input_datetime.alarm
+    sizes: [1x1, 2x1, 2x2]
+    options: { display: large, second_line: custom, custom_text: Morning, icon_choice: none, pastel_color: pink }
+  - tile: datetime
+    name: Large alarm
+    entity: input_datetime.alarm
+    sizes: [1x1]
+    options: { display: large, second_line: none, custom_text: Morning, icon_choice: none, pastel_color: pink }
+  - tile: datetime
     name: View-only date
     entity: input_datetime.date
     sizes: [1x1]

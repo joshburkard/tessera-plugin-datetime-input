@@ -22,6 +22,20 @@ static bool read_value(JsonObjectConst data, DateTimeValue &value) {
   return value.parse(data["state"] | "", attributes["has_date"].as<bool>(), attributes["has_time"].as<bool>());
 }
 
+static tessera::CardColor card_color(const std::string &name) {
+  if (name == "red") return tessera::CardColor::RED;
+  if (name == "orange") return tessera::CardColor::ORANGE;
+  if (name == "yellow") return tessera::CardColor::YELLOW;
+  if (name == "green") return tessera::CardColor::GREEN;
+  if (name == "mint") return tessera::CardColor::MINT;
+  if (name == "blue") return tessera::CardColor::BLUE;
+  if (name == "purple") return tessera::CardColor::PURPLE;
+  if (name == "pink") return tessera::CardColor::PINK;
+  if (name == "gray") return tessera::CardColor::GRAY;
+  if (name != "none") ESP_LOGW(TAG, "Unknown pastel color '%s'", name.c_str());
+  return tessera::CardColor::NONE;
+}
+
 void DatetimeTile::create(const tessera::TileContext &c) {
   entity_ = roomy::text(std::string(c.entity ? c.entity : ""));
   title_ = roomy::text(std::string(c.name ? c.name : ""));
@@ -38,13 +52,14 @@ void DatetimeTile::create(const tessera::TileContext &c) {
   large_ = std::strcmp(c.options["display"] | "name_value", "large") == 0;
   const std::string subtitle = c.options["second_line"] | "automatic";
   custom_subtitle_ = subtitle == "custom";
-  show_subtitle_ = custom_subtitle_ ? !custom_text_.empty() : large_ && subtitle == "automatic";
-  if (height_ < line_height_ * (large_ ? 2 : 3)) show_subtitle_ = false;
+  show_subtitle_ = custom_subtitle_ && !custom_text_.empty() && height_ >= line_height_ * 3;
   roll_name_ = c.options["roll_name"] | false;
   roll_second_ = c.options["roll_second"] | false;
   view_only_ = std::strcmp(c.options["tap"] | "automatic", "view_only") == 0;
 
-  std::string icon_name = c.options["icon"] | "";
+  std::string icon_name = c.options["icon_choice"] | "legacy";
+  if (icon_name == "legacy") icon_name = c.options["icon"] | "";
+  else if (icon_name == "none") icon_name.clear();
   if (icon_name.compare(0, 4, "mdi:") == 0) icon_name.erase(0, 4);
   const uint32_t icon = icon_name.empty() ? 0 : tile_icon::named(icon_name);
   if (!icon_name.empty() && !icon) ESP_LOGW(TAG, "Icon '%s' is not in Tessera's screen font", icon_name.c_str());
@@ -54,7 +69,9 @@ void DatetimeTile::create(const tessera::TileContext &c) {
   else if (icon)
     ESP_LOGW(TAG, "Icon '%s' cannot be displayed on this tile", icon_name.c_str());
   width_ = std::max(1, c.width - text_x_);
-  ui::set_card_color((c.options["pastel"] | false) ? tessera::CardColor::BLUE : tessera::CardColor::NONE);
+  std::string color = c.options["pastel_color"] | "legacy";
+  if (color == "legacy") color = (c.options["pastel"] | false) ? "blue" : "none";
+  ui::set_card_color(card_color(color));
 
   title_label_ = ui::label(c.parent, Font::BODY, theme::MUTED);
   value_label_ = ui::text(c.parent, Font::BODY, theme::INK);
@@ -64,12 +81,11 @@ void DatetimeTile::create(const tessera::TileContext &c) {
   for (auto *label : {title_label_, value_label_, second_label_, subtitle_label_})
     lv_obj_set_width(label, width_);
   lv_obj_set_pos(title_label_, text_x_, 0);
-  lv_obj_set_pos(value_label_, text_x_, large_ ? 0 : line_height_);
+  lv_obj_set_pos(value_label_, text_x_, line_height_);
   lv_obj_set_width(icon_label_, text_x_);
   ui::set_text(icon_label_, text_x_ ? glyph : "");
   ui::marquee(title_label_, roll_name_);
-  ui::marquee(subtitle_label_, custom_subtitle_ ? roll_second_ : roll_name_);
-  if (large_) lv_obj_add_flag(title_label_, LV_OBJ_FLAG_HIDDEN);
+  ui::marquee(subtitle_label_, roll_second_);
   if (!show_subtitle_) lv_obj_add_flag(subtitle_label_, LV_OBJ_FLAG_HIDDEN);
   lv_obj_add_flag(second_label_, LV_OBJ_FLAG_HIDDEN);
 }
@@ -90,14 +106,14 @@ void DatetimeTile::on_state(JsonObjectConst data) {
   available_ = message == nullptr;
   const std::string title = title_.empty() ? std::string(name) : roomy::plain(title_);
   ui::set_text(title_label_, title);
-  ui::set_text(subtitle_label_, custom_subtitle_ ? roomy::plain(custom_text_) : title);
+  ui::set_text(subtitle_label_, roomy::plain(custom_text_));
 
   char date[16] = "", time[20] = "";
   if (available_ && value.has_date) value.format_date(date, sizeof(date), date_format_);
   if (available_ && value.has_time) value.format_time(time, sizeof(time), twelve_hour_, seconds_);
   std::string text = message ? plugin_->text(message)
                              : std::string(date) + (value.has_date && value.has_time ? " " : "") + time;
-  const int value_top = large_ ? 0 : line_height_;
+  const int value_top = line_height_;
   const int value_height = std::max(1, height_ - value_top - (show_subtitle_ ? line_height_ : 0));
   Font chosen = Font::BODY;
   bool split = false;
@@ -105,6 +121,7 @@ void DatetimeTile::on_state(JsonObjectConst data) {
   const size_t space = available_ && value.has_date && value.has_time ? std::strlen(date) : std::string::npos;
   if (available_) {
     for (Font font : {Font::VALUE, Font::HEADLINE, Font::TITLE, Font::BODY_LARGE, Font::BODY}) {
+      if (!large_ && font != Font::BODY) continue;
       const int line = ui::line_height(font);
       if (line <= 0 || !ui::covers(text, font)) continue;
       const bool single_fits = line <= value_height && ui::text_width(text, font) <= width_;
@@ -118,9 +135,9 @@ void DatetimeTile::on_state(JsonObjectConst data) {
       }
     }
   }
-  ui::marquee(value_label_, roll_second_ && !large_ && !split);
+  ui::marquee(value_label_, roll_second_ && !show_subtitle_ && !split);
   ui::set_font(value_label_, chosen);
-  lv_obj_set_height(value_label_, best_height ? best_height : value_height);
+  lv_obj_set_height(value_label_, best_height ? best_height : std::min(line_height_, value_height));
   ui::set_text(value_label_, split ? text.substr(0, space) : text);
   if (split) {
     ui::set_font(second_label_, chosen);
@@ -131,7 +148,7 @@ void DatetimeTile::on_state(JsonObjectConst data) {
   } else {
     lv_obj_add_flag(second_label_, LV_OBJ_FLAG_HIDDEN);
   }
-  const int used_height = best_height ? best_height * (split ? 2 : 1) : value_height;
+  const int used_height = best_height ? best_height * (split ? 2 : 1) : std::min(line_height_, value_height);
   lv_obj_set_pos(subtitle_label_, text_x_, value_top + std::min(value_height, used_height));
 }
 
