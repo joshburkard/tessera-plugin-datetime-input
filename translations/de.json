@@ -1,7 +1,7 @@
 {
   "_meta": { "name": "Deutsch" },
   "screen": {
-    "choose_entity": "Datums-/Zeit-Helfer wählen",
+    "choose_entity": "Datums-/Zeit-Entität wählen",
     "waiting": "Warte auf Home Assistant",
     "unavailable": "Nicht verfügbar",
     "invalid": "Datum/Uhrzeit ungültig",
