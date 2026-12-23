@@ -25,13 +25,20 @@ void DatetimeTile::create(const tessera::TileContext &c) {
   entity_ = roomy::text(std::string(c.entity ? c.entity : ""));
   title_ = roomy::text(std::string(c.name ? c.name : ""));
   tile_ = c.tile;
+  width_ = c.width;
+  title_height_ = ui::line_height(Font::BODY);
+  value_height_ = std::max(1, c.height - title_height_);
 
   title_label_ = ui::label(c.parent, Font::BODY, theme::MUTED);
   value_label_ = ui::text(c.parent, Font::BODY, theme::INK);
+  second_label_ = ui::text(c.parent, Font::BODY, theme::INK);
   lv_obj_set_width(title_label_, c.width);
   lv_obj_set_width(value_label_, c.width);
-  lv_obj_set_height(value_label_, std::max(1, c.height - ui::line_height(Font::BODY)));
-  lv_obj_set_pos(value_label_, 0, ui::line_height(Font::BODY));
+  lv_obj_set_width(second_label_, c.width);
+  lv_obj_set_height(value_label_, value_height_);
+  lv_obj_set_height(second_label_, value_height_);
+  lv_obj_set_pos(value_label_, 0, title_height_);
+  lv_obj_add_flag(second_label_, LV_OBJ_FLAG_HIDDEN);
 }
 
 void DatetimeTile::on_state(JsonObjectConst data) {
@@ -49,12 +56,45 @@ void DatetimeTile::on_state(JsonObjectConst data) {
     message = "invalid";
   available_ = message == nullptr;
   ui::set_text(title_label_, title_.empty() ? std::string(name) : roomy::plain(title_));
-  ui::set_text(value_label_, message ? plugin_->text(message) : state);
+
+  std::string text = message ? plugin_->text(message) : state;
+  Font chosen = Font::BODY;
+  bool split = false;
+  int best_height = 0;
+  const size_t space = available_ && value.has_date && value.has_time ? text.find(' ') : std::string::npos;
+  if (available_) {
+    for (Font font : {Font::VALUE, Font::HEADLINE, Font::TITLE, Font::BODY_LARGE, Font::BODY}) {
+      const int line = ui::line_height(font);
+      if (line <= 0 || !ui::covers(text, font)) continue;
+      const bool single_fits = line <= value_height_ && ui::text_width(text, font) <= width_;
+      const bool split_fits = space != std::string::npos && 2 * line <= value_height_ &&
+                              ui::text_width(text.substr(0, space), font) <= width_ &&
+                              ui::text_width(text.substr(space + 1), font) <= width_;
+      if ((single_fits || split_fits) && (line > best_height || (line == best_height && single_fits && split))) {
+        chosen = font;
+        best_height = line;
+        split = !single_fits;
+      }
+    }
+  }
+  ui::set_font(value_label_, chosen);
+  lv_obj_set_height(value_label_, split ? best_height : value_height_);
+  ui::set_text(value_label_, split ? text.substr(0, space) : text);
+  if (split) {
+    ui::set_font(second_label_, chosen);
+    lv_obj_set_height(second_label_, value_height_ - best_height);
+    lv_obj_set_pos(second_label_, 0, title_height_ + best_height);
+    ui::set_text(second_label_, text.substr(space + 1));
+    lv_obj_remove_flag(second_label_, LV_OBJ_FLAG_HIDDEN);
+  } else {
+    lv_obj_add_flag(second_label_, LV_OBJ_FLAG_HIDDEN);
+  }
 }
 
 void DatetimeTile::on_theme() {
   ui::set_color(title_label_, theme::MUTED);
   ui::set_color(value_label_, theme::INK);
+  ui::set_color(second_label_, theme::INK);
 }
 
 void DatetimeTile::on_tap() {

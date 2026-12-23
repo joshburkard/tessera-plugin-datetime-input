@@ -16,4 +16,6 @@ Tap the tile to open the editor. For a date, use the arrows to browse months and
 
 The tile follows Home Assistant's confirmed state. If the entity changes while the editor is open, the draft is replaced with the new state. Unavailable or invalid entities cannot be edited. A successful send is not a confirmation that Home Assistant applied the action; check the tile for the resulting state.
 
+The screen fits the largest available font to the value; a date and time may appear on two lines when space permits. Tessera's fallback editor preview uses its own fixed font size and may not match the screen.
+
 Requires a Tessera firmware with plugin API 0.12 or later and ESPHome 2026.6.2 or later. A firmware that supports the `input_datetime` entity ID in plugin tiles is required; on Tessera 0.56.0 and earlier, plugins for domains without a built-in tile require a newer firmware. Test the plugin on your screen before relying on it.

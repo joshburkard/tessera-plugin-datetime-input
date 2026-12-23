@@ -23,9 +23,9 @@ class DatetimeTile : public tessera::Tile {
  private:
   const tessera::Plugin *plugin_;
   tessera::Text entity_, title_;
-  int tile_ = -1;
+  int tile_ = -1, width_ = 0, title_height_ = 0, value_height_ = 0;
   bool available_ = false;
-  lv_obj_t *title_label_{}, *value_label_{};
+  lv_obj_t *title_label_{}, *value_label_{}, *second_label_{};
 };
 
 class DatetimeCard : public tessera::Card {
