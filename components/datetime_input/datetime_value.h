@@ -23,6 +23,21 @@ struct DateTimeValue {
     return days[month - 1];
   }
 
+  // Monday is zero, matching the calendar's first column.
+  static int first_weekday(int year, int month) {
+    static constexpr int offsets[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+    int y = year - (month < 3 ? 1 : 0);
+    return (y + y / 4 - y / 100 + y / 400 + offsets[month - 1] + 7) % 7;
+  }
+
+  static bool shift_month(int &year, int &month, int delta) {
+    if ((year == 1 && month == 1 && delta < 0) || (year == 9999 && month == 12 && delta > 0)) return false;
+    month += delta;
+    if (month < 1) { month = 12; --year; }
+    if (month > 12) { month = 1; ++year; }
+    return true;
+  }
+
   static bool digits(const char *s, int length) {
     for (int i = 0; i < length; ++i)
       if (s[i] < '0' || s[i] > '9') return false;

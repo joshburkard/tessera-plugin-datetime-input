@@ -12,7 +12,7 @@ For local testing, place this folder at `/config/tessera-plugins/datetime_input`
 
 ## Use
 
-Tap the tile to open the editor. Use the left and right arrows to select a field, and minus or plus to change it. Tap **Save** to send the value; the top-left Back button cancels. Seconds are retained unless edited. Changing a month or year clamps the day to a valid date. Individual fields wrap at their limits without changing adjacent fields.
+Tap the tile to open the editor. For a date, use the arrows to browse months and tap a day. Tap the month and year heading to choose another year. For a time, choose the hour and minute from the side-by-side lists. The existing seconds are retained. For a helper with both date and time, tap **Next** after choosing the date; Back returns to the calendar. Tap **Save** to send the complete value. Back from the first page cancels.
 
 The tile follows Home Assistant's confirmed state. If the entity changes while the editor is open, the draft is replaced with the new state. Unavailable or invalid entities cannot be edited. A successful send is not a confirmation that Home Assistant applied the action; check the tile for the resulting state.
 

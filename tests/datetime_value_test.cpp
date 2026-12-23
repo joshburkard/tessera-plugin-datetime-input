@@ -43,4 +43,22 @@ int main() {
   assert(!value.parse("07:30", false, true));
   assert(!value.parse("2026-12-22T07:30:15", true, true));
   assert(!value.parse("2026-12-22", false, false));
+
+  assert(DateTimeValue::first_weekday(2026, 12) == 1);
+  assert(DateTimeValue::first_weekday(2024, 2) == 3);
+  assert(DateTimeValue::first_weekday(2000, 1) == 5);
+  assert(DateTimeValue::first_weekday(1, 1) == 0);
+  int year = 2026, month = 12;
+  assert(DateTimeValue::shift_month(year, month, 1));
+  assert(year == 2027 && month == 1);
+  assert(DateTimeValue::shift_month(year, month, -1));
+  assert(year == 2026 && month == 12);
+  year = 1;
+  month = 1;
+  assert(!DateTimeValue::shift_month(year, month, -1));
+  assert(year == 1 && month == 1);
+  year = 9999;
+  month = 12;
+  assert(!DateTimeValue::shift_month(year, month, 1));
+  assert(year == 9999 && month == 12);
 }

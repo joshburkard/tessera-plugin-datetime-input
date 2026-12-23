@@ -67,41 +67,105 @@ void DatetimeCard::open(const tessera::CardContext &c) {
   entity_ = roomy::text(std::string(c.entity ? c.entity : ""));
   width_ = c.width;
   height_ = c.height;
-  const int line = ui::line_height(Font::BODY);
-  const int gap = ui::px(4);
-  const int row = std::max(1, (height_ - 2 * line - 4 * gap) / 3);
-  const int key_width = std::min(width_ / 3, std::max(ui::mm(10), row));
-  const int y = line + gap;
-
-  value_label_ = ui::label(c.parent, Font::BODY, theme::INK);
-  lv_obj_set_width(value_label_, width_);
-  lv_obj_set_style_text_align(value_label_, LV_TEXT_ALIGN_CENTER, 0);
-
-  field_label_ = ui::label(c.parent, Font::BODY, theme::INK);
-  lv_obj_set_width(field_label_, std::max(1, width_ - 2 * key_width));
-  lv_obj_set_pos(field_label_, key_width, y + (row - line) / 2);
-  lv_obj_set_style_text_align(field_label_, LV_TEXT_ALIGN_CENTER, 0);
-
+  header_ = ui::label(c.parent, Font::BODY, theme::INK);
   message_label_ = ui::label(c.parent, Font::BODY, theme::MUTED);
-  lv_obj_set_width(message_label_, width_);
-  lv_obj_set_pos(message_label_, 0, height_ - line);
-  lv_obj_set_style_text_align(message_label_, LV_TEXT_ALIGN_CENTER, 0);
-
-  const char *words[] = {"<", ">", "-", "+", plugin_->text("save")};
-  for (int i = 0; i < 5; ++i) {
-    blocks_[i] = ui::block(c.parent, theme::BUTTON);
-    labels_[i] = ui::label(blocks_[i], Font::BODY, theme::INK);
-    const int w = i == 4 ? width_ : key_width;
-    const int x = i == 1 || i == 3 ? width_ - key_width : 0;
-    const int top = y + (i < 2 ? 0 : i < 4 ? row + gap : 2 * (row + gap));
-    lv_obj_set_pos(blocks_[i], x, top);
-    lv_obj_set_size(blocks_[i], w, row);
-    lv_obj_set_width(labels_[i], w);
-    lv_obj_set_style_text_align(labels_[i], LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(labels_[i], 0, (row - line) / 2);
-    ui::set_text(labels_[i], words[i]);
+  selected_day_ = ui::block(c.parent, theme::ACCENT);
+  prev_ = ui::block(c.parent, theme::BUTTON);
+  next_ = ui::block(c.parent, theme::BUTTON);
+  prev_label_ = ui::label(prev_, Font::BODY, theme::INK);
+  next_label_ = ui::label(next_, Font::BODY, theme::INK);
+  footer_ = ui::block(c.parent, theme::BUTTON);
+  footer_label_ = ui::label(footer_, Font::BODY, theme::INK);
+  for (auto *label : {header_, message_label_, prev_label_, next_label_, footer_label_})
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+  ui::set_text(prev_label_, "<");
+  ui::set_text(next_label_, ">");
+  for (auto &weekday : weekdays_) {
+    weekday = ui::label(c.parent, Font::BODY, theme::MUTED);
+    lv_obj_set_style_text_align(weekday, LV_TEXT_ALIGN_CENTER, 0);
   }
+  for (auto &cell : cells_) {
+    cell = ui::label(c.parent, Font::BODY, theme::INK);
+    lv_obj_set_style_text_align(cell, LV_TEXT_ALIGN_CENTER, 0);
+  }
+  hour_label_ = ui::label(c.parent, Font::BODY, theme::MUTED);
+  minute_label_ = ui::label(c.parent, Font::BODY, theme::MUTED);
+  lv_obj_set_style_text_align(hour_label_, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_style_text_align(minute_label_, LV_TEXT_ALIGN_CENTER, 0);
+  ui::set_text(hour_label_, plugin_->text("hour"));
+  ui::set_text(minute_label_, plugin_->text("minute"));
+
+  static const char hours[] =
+      "00\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23";
+  static const char minutes[] =
+      "00\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19"
+      "\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n34\n35\n36\n37\n38\n39"
+      "\n40\n41\n42\n43\n44\n45\n46\n47\n48\n49\n50\n51\n52\n53\n54\n55\n56\n57\n58\n59";
+  hour_ = lv_dropdown_create(c.parent);
+  minute_ = lv_dropdown_create(c.parent);
+  lv_dropdown_set_options_static(hour_, hours);
+  lv_dropdown_set_options_static(minute_, minutes);
+  lv_dropdown_set_symbol(hour_, nullptr);
+  lv_dropdown_set_symbol(minute_, nullptr);
+  hour_arrow_ = ui::label(hour_, Font::BODY, theme::INK);
+  minute_arrow_ = ui::label(minute_, Font::BODY, theme::INK);
+  ui::set_text(hour_arrow_, "v");
+  ui::set_text(minute_arrow_, "v");
+  lv_obj_align(hour_arrow_, LV_ALIGN_RIGHT_MID, -ui::px(4), 0);
+  lv_obj_align(minute_arrow_, LV_ALIGN_RIGHT_MID, -ui::px(4), 0);
+  lv_obj_add_event_cb(hour_, time_changed, LV_EVENT_VALUE_CHANGED, this);
+  lv_obj_add_event_cb(minute_, time_changed, LV_EVENT_VALUE_CHANGED, this);
+  layout();
+  on_theme();
   paint();
+}
+
+static void show(lv_obj_t *object, bool visible) {
+  if (visible) lv_obj_remove_flag(object, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_add_flag(object, LV_OBJ_FLAG_HIDDEN);
+}
+
+void DatetimeCard::layout() {
+  const int line = ui::line_height(Font::BODY);
+  const int gap = ui::px(3);
+  header_height_ = std::max(line + 2 * gap, std::min(ui::mm(8), height_ / 6));
+  weekday_height_ = line;
+  const int footer_height = header_height_;
+  footer_top_ = std::max(header_height_ + weekday_height_, height_ - footer_height);
+  grid_top_ = header_height_ + weekday_height_;
+  grid_height_ = std::max(1, footer_top_ - grid_top_);
+  const int key = std::min(width_ / 4, header_height_);
+  lv_obj_set_size(prev_, key, header_height_);
+  lv_obj_set_pos(next_, width_ - key, 0);
+  lv_obj_set_size(next_, key, header_height_);
+  for (auto *label : {prev_label_, next_label_}) {
+    lv_obj_set_width(label, key);
+    lv_obj_set_pos(label, 0, (header_height_ - line) / 2);
+  }
+  lv_obj_set_width(header_, width_ - 2 * key);
+  lv_obj_set_pos(header_, key, (header_height_ - line) / 2);
+  lv_obj_set_pos(footer_, 0, footer_top_);
+  lv_obj_set_size(footer_, width_, height_ - footer_top_);
+  lv_obj_set_width(footer_label_, width_);
+  lv_obj_set_pos(footer_label_, 0, std::max(0, (height_ - footer_top_ - line) / 2));
+  lv_obj_set_width(message_label_, width_);
+  lv_obj_set_pos(message_label_, 0, std::max(0, (height_ - line) / 2));
+  for (int i = 0; i < 7; ++i) {
+    const int x = width_ * i / 7, w = width_ * (i + 1) / 7 - x;
+    lv_obj_set_pos(weekdays_[i], x, header_height_);
+    lv_obj_set_width(weekdays_[i], w);
+  }
+  const int dropdown_width = std::max(1, (width_ - 3 * gap) / 2);
+  const int dropdown_height = std::max(header_height_, line + 2 * gap);
+  const int time_y = std::max(line + gap, (footer_top_ - dropdown_height + line) / 2);
+  lv_obj_set_pos(hour_label_, gap, time_y - line);
+  lv_obj_set_pos(minute_label_, 2 * gap + dropdown_width, time_y - line);
+  lv_obj_set_width(hour_label_, dropdown_width);
+  lv_obj_set_width(minute_label_, dropdown_width);
+  lv_obj_set_pos(hour_, gap, time_y);
+  lv_obj_set_pos(minute_, 2 * gap + dropdown_width, time_y);
+  lv_obj_set_size(hour_, dropdown_width, dropdown_height);
+  lv_obj_set_size(minute_, dropdown_width, dropdown_height);
 }
 
 void DatetimeCard::on_state(JsonObjectConst data) {
@@ -121,67 +185,182 @@ void DatetimeCard::on_state(JsonObjectConst data) {
     const bool changed = *source_ != '\0';
     value_ = incoming;
     std::snprintf(source_, sizeof(source_), "%s", state);
-    selected_ = 0;
+    view_year_ = value_.year;
+    view_month_ = value_.month;
+    year_start_ = 1 + ((view_year_ - 1) / 12) * 12;
+    page_ = value_.has_date ? Page::DATE : Page::TIME;
     ready_ = true;
     message_ = changed ? "changed" : nullptr;
   }
   paint();
 }
 
-int DatetimeCard::field_count() const {
-  return (value_.has_date ? 3 : 0) + (value_.has_time ? 3 : 0);
-}
-
-Field DatetimeCard::field() const {
-  const int offset = value_.has_date ? 0 : 3;
-  return static_cast<Field>(selected_ + offset);
+void DatetimeCard::time_changed(lv_event_t *event) {
+  auto *card = static_cast<DatetimeCard *>(lv_event_get_user_data(event));
+  auto *dropdown = static_cast<lv_obj_t *>(lv_event_get_target(event));
+  if (!card->ready_) return;
+  if (dropdown == card->hour_) card->value_.hour = lv_dropdown_get_selected(dropdown);
+  if (dropdown == card->minute_) card->value_.minute = lv_dropdown_get_selected(dropdown);
+  card->message_ = nullptr;
+  ui::set_text(card->footer_label_, card->plugin_->text("save"));
 }
 
 void DatetimeCard::paint() {
-  char text[20] = "";
-  if (ready_) value_.format(text, sizeof(text));
-  ui::set_text(value_label_, text);
-  static const char *const fields[] = {"year", "month", "day", "hour", "minute", "second"};
-  ui::set_text(field_label_, ready_ ? plugin_->text(fields[static_cast<int>(field())]) : "");
+  const bool calendar = ready_ && page_ == Page::DATE;
+  const bool years = ready_ && page_ == Page::YEAR;
+  const bool time = ready_ && page_ == Page::TIME;
+  show(header_, calendar || years);
+  show(prev_, calendar || years);
+  show(next_, calendar || years);
+  show(footer_, ready_ && !years);
+  show(hour_label_, time);
+  show(minute_label_, time);
+  if (!time) {
+    lv_dropdown_close(hour_);
+    lv_dropdown_close(minute_);
+  }
+  show(hour_, time);
+  show(minute_, time);
+  if (time) {
+    lv_dropdown_set_selected(hour_, value_.hour);
+    lv_dropdown_set_selected(minute_, value_.minute);
+  }
+  const char *footer_text = calendar && value_.has_time ? "next" : "save";
+  if (message_ && std::strcmp(message_, "send_failed") == 0) footer_text = "send_failed";
+  ui::set_text(footer_label_, plugin_->text(footer_text));
   ui::set_text(message_label_, message_ ? plugin_->text(message_) : "");
-  for (int i = 0; i < 5; ++i) {
-    ui::set_fill(blocks_[i], Tone::NORMAL, theme::BUTTON);
-    ui::set_color(labels_[i], ready_ ? theme::INK : theme::MUTED);
+  // Status takes the calendar's place rather than obscuring a selectable day.
+  show(message_label_, !ready_);
+  if (message_ && ready_) ESP_LOGD(TAG, "%s", plugin_->text(message_));
+
+  for (int i = 0; i < 7; ++i) {
+    char key[12];
+    std::snprintf(key, sizeof(key), "weekday_%d", i + 1);
+    ui::set_text(weekdays_[i], plugin_->text(key));
+    show(weekdays_[i], calendar);
+  }
+  const int first = DateTimeValue::first_weekday(view_year_, view_month_);
+  const int days = DateTimeValue::days_in_month(view_year_, view_month_);
+  int selected = -1;
+  for (int i = 0; i < 42; ++i) {
+    const int day = i - first + 1;
+    const int year = year_start_ + i;
+    const bool visible = calendar ? day >= 1 && day <= days : years && i < 12 && year <= 9999;
+    show(cells_[i], visible);
+    if (!visible) continue;
+    const int cols = calendar ? 7 : 4;
+    const int rows = calendar ? 6 : 3;
+    const int row = i / cols, col = i % cols;
+    const int top = calendar ? grid_top_ : header_height_;
+    const int grid_height = calendar ? grid_height_ : footer_top_ - header_height_;
+    const int x = width_ * col / cols, w = width_ * (col + 1) / cols - x;
+    const int y = top + grid_height * row / rows, h = grid_height * (row + 1) / rows - grid_height * row / rows;
+    lv_obj_set_width(cells_[i], w);
+    lv_obj_set_pos(cells_[i], x, y + std::max(0, (h - ui::line_height(Font::BODY)) / 2));
+    ui::set_text(cells_[i], std::to_string(calendar ? day : year));
+    const bool chosen = calendar ? day == value_.day && view_month_ == value_.month && view_year_ == value_.year
+                                 : year == value_.year;
+    ui::set_color(cells_[i], chosen ? theme::ON_ACCENT : theme::INK);
+    if (chosen) {
+      selected = i;
+      lv_obj_set_pos(selected_day_, x, y);
+      lv_obj_set_size(selected_day_, w, h);
+    }
+  }
+  show(selected_day_, selected >= 0);
+  if (calendar) {
+    char key[12];
+    std::snprintf(key, sizeof(key), "month_%d", view_month_);
+    ui::set_text(header_, std::string(plugin_->text(key)) + " " + std::to_string(view_year_));
+  } else if (years) {
+    ui::set_text(header_, std::to_string(year_start_) + " - " + std::to_string(std::min(9999, year_start_ + 11)));
   }
 }
 
 void DatetimeCard::on_theme() {
-  ui::set_color(value_label_, theme::INK);
-  ui::set_color(field_label_, theme::INK);
+  ui::set_color(header_, theme::INK);
   ui::set_color(message_label_, theme::MUTED);
+  ui::set_color(prev_label_, theme::INK);
+  ui::set_color(next_label_, theme::INK);
+  ui::set_color(footer_label_, theme::INK);
+  ui::set_fill(prev_, Tone::NORMAL, theme::BUTTON);
+  ui::set_fill(next_, Tone::NORMAL, theme::BUTTON);
+  ui::set_fill(footer_, Tone::NORMAL, theme::BUTTON);
+  ui::set_fill(selected_day_, Tone::ACCENT, theme::ACCENT);
+  ui::set_color(hour_label_, theme::MUTED);
+  ui::set_color(minute_label_, theme::MUTED);
+  ui::set_color(hour_arrow_, theme::INK);
+  ui::set_color(minute_arrow_, theme::INK);
+  for (auto *weekday : weekdays_) ui::set_color(weekday, theme::MUTED);
+  for (auto *dropdown : {hour_, minute_}) {
+    lv_obj_set_style_text_font(dropdown, ui::font(Font::BODY), 0);
+    lv_obj_set_style_text_color(dropdown, ui::color(theme::INK), 0);
+    lv_obj_set_style_bg_color(dropdown, ui::color(theme::BUTTON), 0);
+    lv_obj_t *list = lv_dropdown_get_list(dropdown);
+    lv_obj_set_style_text_font(list, ui::font(Font::BODY), 0);
+    lv_obj_set_style_text_color(list, ui::color(theme::INK), 0);
+    lv_obj_set_style_bg_color(list, ui::color(theme::BUTTON), 0);
+    lv_obj_set_style_bg_color(list, ui::color(theme::ACCENT), LV_PART_SELECTED);
+    lv_obj_set_style_text_color(list, ui::color(theme::ON_ACCENT), LV_PART_SELECTED);
+  }
   paint();
 }
 
 void DatetimeCard::on_tap() {
   if (!ready_) return;
   const tessera::Point p = tessera::tap_point();
-  const int line = ui::line_height(Font::BODY);
-  const int gap = ui::px(4);
-  const int row = std::max(1, (height_ - 2 * line - 4 * gap) / 3);
-  const int key_width = std::min(width_ / 3, std::max(ui::mm(10), row));
-  const int y = p.y - line - gap;
-  if (p.x < 0 || p.x >= width_ || y < 0) return;
-  if (y < row) {
-    if (p.x < key_width) selected_ = (selected_ + field_count() - 1) % field_count();
-    else if (p.x >= width_ - key_width) selected_ = (selected_ + 1) % field_count();
-    else return;
-  } else if (y >= row + gap && y < 2 * row + gap) {
-    if (p.x < key_width) value_.adjust(field(), -1);
-    else if (p.x >= width_ - key_width) value_.adjust(field(), 1);
-    else return;
-  } else if (y >= 2 * (row + gap) && y < 3 * row + 2 * gap) {
-    save();
+  if (p.x < 0 || p.x >= width_ || p.y < 0 || p.y >= height_) return;
+  if (page_ != Page::YEAR && p.y >= footer_top_) {
+    if (page_ == Page::DATE && value_.has_time) {
+      page_ = Page::TIME;
+      paint();
+    } else {
+      save();
+    }
     return;
-  } else {
-    return;
+  }
+  if (page_ == Page::TIME) return;
+  if (p.y < header_height_) {
+    const int key = std::min(width_ / 4, header_height_);
+    const int delta = p.x < key ? -1 : p.x >= width_ - key ? 1 : 0;
+    if (page_ == Page::DATE) {
+      if (!delta) {
+        year_start_ = 1 + ((view_year_ - 1) / 12) * 12;
+        page_ = Page::YEAR;
+      } else if (DateTimeValue::shift_month(view_year_, view_month_, delta)) {
+        value_.year = view_year_;
+        value_.month = view_month_;
+        value_.day = std::min(value_.day, DateTimeValue::days_in_month(view_year_, view_month_));
+      }
+    } else if (delta && year_start_ + delta * 12 >= 1 && year_start_ + delta * 12 <= 9999) {
+      year_start_ += delta * 12;
+    }
+  } else if (page_ == Page::DATE && p.y >= grid_top_ && p.y < footer_top_) {
+    const int col = ((p.x + 1) * 7 - 1) / width_;
+    const int row = ((p.y - grid_top_ + 1) * 6 - 1) / grid_height_;
+    const int day = row * 7 + col - DateTimeValue::first_weekday(view_year_, view_month_) + 1;
+    if (day >= 1 && day <= DateTimeValue::days_in_month(view_year_, view_month_)) value_.day = day;
+  } else if (page_ == Page::YEAR && p.y >= header_height_ && p.y < footer_top_) {
+    const int col = ((p.x + 1) * 4 - 1) / width_;
+    const int row = ((p.y - header_height_ + 1) * 3 - 1) / (footer_top_ - header_height_);
+    const int year = year_start_ + row * 4 + col;
+    if (year <= 9999) {
+      view_year_ = value_.year = year;
+      value_.day = std::min(value_.day, DateTimeValue::days_in_month(year, value_.month));
+      page_ = Page::DATE;
+    }
   }
   message_ = nullptr;
   paint();
+}
+
+bool DatetimeCard::on_back() {
+  if (page_ == Page::YEAR || (page_ == Page::TIME && value_.has_date)) {
+    page_ = Page::DATE;
+    paint();
+    return true;
+  }
+  return false;
 }
 
 void DatetimeCard::save() {

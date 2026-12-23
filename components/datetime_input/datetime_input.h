@@ -35,22 +35,28 @@ class DatetimeCard : public tessera::Card {
   void on_state(JsonObjectConst data) override;
   void on_theme() override;
   void on_tap() override;
+  bool on_back() override;
 
  private:
+  enum class Page { DATE, YEAR, TIME };
+  static void time_changed(lv_event_t *event);
+  void layout();
   void paint();
   void save();
-  Field field() const;
-  int field_count() const;
 
   const tessera::Plugin *plugin_;
   tessera::Text entity_;
   DateTimeValue value_;
   char source_[20] = "";
-  int selected_ = 0, width_ = 0, height_ = 0;
+  int width_ = 0, height_ = 0, view_year_ = 1, view_month_ = 1, year_start_ = 1;
+  int header_height_ = 0, weekday_height_ = 0, grid_top_ = 0, grid_height_ = 0, footer_top_ = 0;
+  Page page_ = Page::DATE;
   bool ready_ = false;
   const char *message_ = "waiting";
-  lv_obj_t *field_label_{}, *value_label_{}, *message_label_{};
-  lv_obj_t *blocks_[5]{}, *labels_[5]{};
+  lv_obj_t *header_{}, *message_label_{}, *selected_day_{}, *footer_{}, *footer_label_{};
+  lv_obj_t *prev_{}, *next_{}, *prev_label_{}, *next_label_{};
+  lv_obj_t *weekdays_[7]{}, *cells_[42]{};
+  lv_obj_t *hour_label_{}, *minute_label_{}, *hour_{}, *minute_{}, *hour_arrow_{}, *minute_arrow_{};
 };
 
 }  // namespace esphome::datetime_input

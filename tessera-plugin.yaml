@@ -1,8 +1,8 @@
 id: datetime_input
-version: 0.1.0
+version: 0.1.1
 api: "0.12"
 icon: calendar
-maintainer: josuaburkard-sd
+maintainer: joshburkard
 license: MIT
 stage: beta
 topics: [time, home]
