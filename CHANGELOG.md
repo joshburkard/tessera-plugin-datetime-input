@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2
+
+- Show a larger value with the name, or a value without the name.
+- Remove the additional-line options and the previous blue-background toggle.
+- Add Dutch, German, and French translations.
+
 ## 0.2.1
 
 - Distinguish normal and large value layouts and show custom text when the tile has room.

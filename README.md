@@ -19,15 +19,14 @@ The tile follows Home Assistant's confirmed state. If the entity changes while t
 ### Tile options
 
 - **Name:** use Tessera's name field, or leave it empty to use the entity's name.
-- **Display:** name and value in normal size, or the name above a larger value.
-- **Additional line:** automatic or nothing adds no extra line; custom text adds a line below the value. On tiles too short for all three lines, the name and value take priority.
-- **Rolling:** independently roll a long name or second line.
+- **Display:** show the name above the value, or show a large value without the name.
+- **Rolling:** independently roll a long name or value.
 - **On tap:** automatic and open control open the editor; view only disables editing.
-- **Icon:** select an icon or none. For another icon, choose **Custom icon or none** and enter its MDI name in **Custom and previous settings**. Only icons included in Tessera's screen font can be displayed; an unsupported name is logged on the screen.
-- **Pastel background:** select a color or none. **Default / previous setting** preserves the blue background toggle from version 0.2.0, now under **Custom and previous settings**.
+- **Icon:** select an icon or none. For another icon, choose **Custom icon or none** and enter its MDI name in **Custom icon**. Only icons included in Tessera's screen font can be displayed; an unsupported name is logged on the screen.
+- **Pastel background:** select a color or none. If you used the previous blue-background toggle, select **Blue** again.
 - **Date format:** `dd.MM.yyyy` (default), `yyyy-MM-dd`, `MM/dd/yyyy`, or `dd/MM/yyyy`.
 - **Time format:** 24-hour `HH:mm` (default), or 12-hour with AM/PM. Optionally show seconds.
 
-Formats are per tile: Home Assistant's per-user frontend preferences are not provided to the plugin. They affect presentation and the 12-hour picker, not the Home Assistant action format. In large-value mode the screen fits the largest available font to the value; a date and time may appear on two lines when space permits. Tessera's fallback editor preview uses its own fixed font size and raw entity state, so it may not reflect these options. A compatible firmware-preview module is needed to show the plugin's actual rendering in the editor.
+Formats are per tile: Home Assistant's per-user frontend preferences are not provided to the plugin. They affect presentation and the 12-hour picker, not the Home Assistant action format. The screen fits the largest available font to the value; a date and time may appear on two lines when space permits. Tessera's fallback editor preview uses its own fixed font size and raw entity state, so it may not reflect these options. A compatible firmware-preview module is needed to show the plugin's actual rendering in the editor.
 
 Requires a Tessera firmware with plugin API 0.30 or later and ESPHome 2026.6.2 or later. Test the plugin on your screen before relying on it.

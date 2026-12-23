@@ -39,7 +39,6 @@ static tessera::CardColor card_color(const std::string &name) {
 void DatetimeTile::create(const tessera::TileContext &c) {
   entity_ = roomy::text(std::string(c.entity ? c.entity : ""));
   title_ = roomy::text(std::string(c.name ? c.name : ""));
-  custom_text_ = roomy::text(std::string(c.options["custom_text"] | ""));
   tile_ = c.tile;
   height_ = c.height;
   line_height_ = ui::line_height(Font::BODY);
@@ -50,9 +49,6 @@ void DatetimeTile::create(const tessera::TileContext &c) {
   twelve_hour_ = std::strcmp(c.options["time_format"] | "24", "12") == 0;
   seconds_ = c.options["seconds"] | false;
   large_ = std::strcmp(c.options["display"] | "name_value", "large") == 0;
-  const std::string subtitle = c.options["second_line"] | "automatic";
-  custom_subtitle_ = subtitle == "custom";
-  show_subtitle_ = custom_subtitle_ && !custom_text_.empty() && height_ >= line_height_ * 3;
   roll_name_ = c.options["roll_name"] | false;
   roll_second_ = c.options["roll_second"] | false;
   view_only_ = std::strcmp(c.options["tap"] | "automatic", "view_only") == 0;
@@ -69,24 +65,21 @@ void DatetimeTile::create(const tessera::TileContext &c) {
   else if (icon)
     ESP_LOGW(TAG, "Icon '%s' cannot be displayed on this tile", icon_name.c_str());
   width_ = std::max(1, c.width - text_x_);
-  std::string color = c.options["pastel_color"] | "legacy";
-  if (color == "legacy") color = (c.options["pastel"] | false) ? "blue" : "none";
+  const std::string color = c.options["pastel_color"] | "none";
   ui::set_card_color(card_color(color));
 
   title_label_ = ui::label(c.parent, Font::BODY, theme::MUTED);
   value_label_ = ui::text(c.parent, Font::BODY, theme::INK);
   second_label_ = ui::text(c.parent, Font::BODY, theme::INK);
-  subtitle_label_ = ui::label(c.parent, Font::BODY, theme::MUTED);
   icon_label_ = ui::label(c.parent, Font::ICON_SMALL, theme::INK);
-  for (auto *label : {title_label_, value_label_, second_label_, subtitle_label_})
+  for (auto *label : {title_label_, value_label_, second_label_})
     lv_obj_set_width(label, width_);
   lv_obj_set_pos(title_label_, text_x_, 0);
-  lv_obj_set_pos(value_label_, text_x_, line_height_);
+  lv_obj_set_pos(value_label_, text_x_, large_ ? 0 : line_height_);
   lv_obj_set_width(icon_label_, text_x_);
   ui::set_text(icon_label_, text_x_ ? glyph : "");
   ui::marquee(title_label_, roll_name_);
-  ui::marquee(subtitle_label_, roll_second_);
-  if (!show_subtitle_) lv_obj_add_flag(subtitle_label_, LV_OBJ_FLAG_HIDDEN);
+  if (large_) lv_obj_add_flag(title_label_, LV_OBJ_FLAG_HIDDEN);
   lv_obj_add_flag(second_label_, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -106,22 +99,20 @@ void DatetimeTile::on_state(JsonObjectConst data) {
   available_ = message == nullptr;
   const std::string title = title_.empty() ? std::string(name) : roomy::plain(title_);
   ui::set_text(title_label_, title);
-  ui::set_text(subtitle_label_, roomy::plain(custom_text_));
 
   char date[16] = "", time[20] = "";
   if (available_ && value.has_date) value.format_date(date, sizeof(date), date_format_);
   if (available_ && value.has_time) value.format_time(time, sizeof(time), twelve_hour_, seconds_);
   std::string text = message ? plugin_->text(message)
                              : std::string(date) + (value.has_date && value.has_time ? " " : "") + time;
-  const int value_top = line_height_;
-  const int value_height = std::max(1, height_ - value_top - (show_subtitle_ ? line_height_ : 0));
+  const int value_top = large_ ? 0 : line_height_;
+  const int value_height = std::max(1, height_ - value_top);
   Font chosen = Font::BODY;
   bool split = false;
   int best_height = 0;
   const size_t space = available_ && value.has_date && value.has_time ? std::strlen(date) : std::string::npos;
   if (available_) {
     for (Font font : {Font::VALUE, Font::HEADLINE, Font::TITLE, Font::BODY_LARGE, Font::BODY}) {
-      if (!large_ && font != Font::BODY) continue;
       const int line = ui::line_height(font);
       if (line <= 0 || !ui::covers(text, font)) continue;
       const bool single_fits = line <= value_height && ui::text_width(text, font) <= width_;
@@ -135,7 +126,7 @@ void DatetimeTile::on_state(JsonObjectConst data) {
       }
     }
   }
-  ui::marquee(value_label_, roll_second_ && !show_subtitle_ && !split);
+  ui::marquee(value_label_, roll_second_ && !split);
   ui::set_font(value_label_, chosen);
   lv_obj_set_height(value_label_, best_height ? best_height : std::min(line_height_, value_height));
   ui::set_text(value_label_, split ? text.substr(0, space) : text);
@@ -148,15 +139,12 @@ void DatetimeTile::on_state(JsonObjectConst data) {
   } else {
     lv_obj_add_flag(second_label_, LV_OBJ_FLAG_HIDDEN);
   }
-  const int used_height = best_height ? best_height * (split ? 2 : 1) : std::min(line_height_, value_height);
-  lv_obj_set_pos(subtitle_label_, text_x_, value_top + std::min(value_height, used_height));
 }
 
 void DatetimeTile::on_theme() {
   ui::set_color(title_label_, theme::MUTED);
   ui::set_color(value_label_, theme::INK);
   ui::set_color(second_label_, theme::INK);
-  ui::set_color(subtitle_label_, theme::MUTED);
   ui::set_color(icon_label_, theme::INK);
 }
 

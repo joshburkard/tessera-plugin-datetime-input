@@ -27,12 +27,12 @@ class DatetimeTile : public tessera::Tile {
 
  private:
   DatetimeInput *plugin_;
-  tessera::Text entity_, title_, custom_text_;
+  tessera::Text entity_, title_;
   DateFormat date_format_ = DateFormat::DMY_DOT;
   int tile_ = -1, width_ = 0, height_ = 0, text_x_ = 0, line_height_ = 0;
   bool available_ = false, twelve_hour_ = false, seconds_ = false, large_ = false;
-  bool show_subtitle_ = false, custom_subtitle_ = false, roll_name_ = false, roll_second_ = false, view_only_ = false;
-  lv_obj_t *title_label_{}, *value_label_{}, *second_label_{}, *subtitle_label_{}, *icon_label_{};
+  bool roll_name_ = false, roll_second_ = false, view_only_ = false;
+  lv_obj_t *title_label_{}, *value_label_{}, *second_label_{}, *icon_label_{};
 };
 
 class DatetimeCard : public tessera::Card {

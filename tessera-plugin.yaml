@@ -1,5 +1,5 @@
 id: datetime_input
-version: 0.2.1
+version: 0.2.2
 api: "0.30"
 icon: calendar
 maintainer: joshburkard
@@ -29,15 +29,6 @@ tiles:
         choices:
           - { value: name_value, label: display_name_value }
           - { value: large, label: display_large }
-      - id: second_line
-        kind: choice
-        label: opt_second_line
-        default: automatic
-        choices:
-          - { value: automatic, label: second_automatic }
-          - { value: none, label: second_none }
-          - { value: custom, label: second_custom }
-      - { id: custom_text, kind: text, label: opt_custom_text, default: "" }
       - { id: roll_name, kind: toggle, label: opt_roll_name, default: false }
       - { id: roll_second, kind: toggle, label: opt_roll_second, default: false }
       - id: tap
@@ -63,9 +54,8 @@ tiles:
       - id: pastel_color
         kind: choice
         label: opt_pastel_color
-        default: legacy
+        default: none
         choices:
-          - { value: legacy, label: color_legacy }
           - { value: none, label: color_none }
           - { value: red, label: color_red }
           - { value: orange, label: color_orange }
@@ -77,7 +67,6 @@ tiles:
           - { value: pink, label: color_pink }
           - { value: gray, label: color_gray }
       - { id: icon, kind: text, label: opt_custom_icon, hint: opt_icon_hint, default: "", group: legacy_settings }
-      - { id: pastel, kind: toggle, label: opt_pastel, default: false, group: legacy_settings }
       - id: date_format
         kind: choice
         label: opt_date_format
