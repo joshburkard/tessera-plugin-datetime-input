@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- Allow Tessera to build a browser preview module for catalogue releases.
+
 ## 0.2.2
 
 - Show a larger value with the name, or a value without the name.

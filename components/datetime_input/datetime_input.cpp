@@ -1,7 +1,12 @@
 #include "datetime_input.h"
 
 #include "esphome/core/log.h"
+// The screen build and the browser preview expose Tessera's icon table under different paths.
+#if __has_include("esphome/components/smart_display/tile_icon_names.h")
 #include "esphome/components/smart_display/tile_icon_names.h"
+#else
+#include "tile_icon_names.h"
+#endif
 
 #include <algorithm>
 #include <cstdio>

@@ -29,4 +29,6 @@ The tile follows Home Assistant's confirmed state. If the entity changes while t
 
 Formats are per tile: Home Assistant's per-user frontend preferences are not provided to the plugin. They affect presentation and the 12-hour picker, not the Home Assistant action format. The screen fits the largest available font to the value; a date and time may appear on two lines when space permits. Tessera's fallback editor preview uses its own fixed font size and raw entity state, so it may not reflect these options. A compatible firmware-preview module is needed to show the plugin's actual rendering in the editor.
 
+For catalogue releases, Tessera builds the module for supported Screen Manager previews. Plugins installed directly by GitHub link use the fallback preview instead. A local test plugin can provide its own compatible module at `.preview/datetime_input.wasm`.
+
 Requires a Tessera firmware with plugin API 0.30 or later and ESPHome 2026.6.2 or later. Test the plugin on your screen before relying on it.
