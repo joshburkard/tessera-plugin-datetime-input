@@ -11,6 +11,21 @@ tiles:
     name: Appointment
     entity: input_datetime.appointment
     sizes: [1x1, 2x1, 3x1, 2x2]
+  - tile: datetime
+    name: 12-hour alarm
+    entity: input_datetime.alarm
+    sizes: [1x1, 2x1]
+    options: { display: large, second_line: custom, custom_text: Good morning, time_format: "12", seconds: true, icon: "mdi:calendar", pastel: true }
+  - tile: datetime
+    name: View-only date
+    entity: input_datetime.date
+    sizes: [1x1]
+    options: { tap: view_only, date_format: mdy_slash }
+  - tile: datetime
+    name: A long appointment name that can roll
+    entity: input_datetime.appointment
+    sizes: [2x2]
+    options: { second_line: custom, custom_text: A long additional line that can roll too, roll_name: true, roll_second: true, date_format: ymd_dash, time_format: "12" }
 states:
   input_datetime.alarm:
     state: "07:30:15"

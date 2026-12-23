@@ -1,6 +1,6 @@
 id: datetime_input
-version: 0.1.2
-api: "0.12"
+version: 0.2.0
+api: "0.30"
 icon: calendar
 maintainer: joshburkard
 license: MIT
@@ -9,7 +9,7 @@ topics: [time, home]
 requires:
   esphome: 2026.6.2
 boards: any
-flash_kb: 8
+flash_kb: 24
 attributes: [ai-developed]
 
 tiles:
@@ -21,6 +21,52 @@ tiles:
     attributes: [has_date, has_time]
     example: tile_example
     preview: { title: "{name}", value: "{state}" }
+    options:
+      - id: display
+        kind: choice
+        label: opt_display
+        default: name_value
+        choices:
+          - { value: name_value, label: display_name_value }
+          - { value: large, label: display_large }
+      - id: second_line
+        kind: choice
+        label: opt_second_line
+        default: automatic
+        choices:
+          - { value: automatic, label: second_automatic }
+          - { value: none, label: second_none }
+          - { value: custom, label: second_custom }
+      - { id: custom_text, kind: text, label: opt_custom_text, default: "" }
+      - { id: roll_name, kind: toggle, label: opt_roll_name, default: false }
+      - { id: roll_second, kind: toggle, label: opt_roll_second, default: false }
+      - id: tap
+        kind: choice
+        label: opt_tap
+        default: automatic
+        choices:
+          - { value: automatic, label: tap_automatic }
+          - { value: control, label: tap_control }
+          - { value: view_only, label: tap_view_only }
+      - { id: icon, kind: text, label: opt_icon, hint: opt_icon_hint, default: "" }
+      - { id: pastel, kind: toggle, label: opt_pastel, default: false }
+      - id: date_format
+        kind: choice
+        label: opt_date_format
+        default: dmy_dot
+        choices:
+          - { value: dmy_dot, label: date_dmy_dot }
+          - { value: ymd_dash, label: date_ymd_dash }
+          - { value: mdy_slash, label: date_mdy_slash }
+          - { value: dmy_slash, label: date_dmy_slash }
+      - id: time_format
+        kind: choice
+        label: opt_time_format
+        default: "24"
+        choices:
+          - { value: "24", label: time_24 }
+          - { value: "12", label: time_12 }
+      - { id: seconds, kind: toggle, label: opt_seconds, default: false }
 
 cards:
   - { id: editor, name: card_name, wide: true }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Add tile display, text, tap, icon, background, and date/time format options.
+- Add a 12-hour time picker and keep seconds when editing.
+- Require Tessera plugin API 0.30 or later.
+
 ## 0.1.2
 
 - Enlarge the displayed date and time to fit the tile.

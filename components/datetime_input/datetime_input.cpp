@@ -1,6 +1,7 @@
 #include "datetime_input.h"
 
 #include "esphome/core/log.h"
+#include "esphome/components/smart_display/tile_icon_names.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -24,20 +25,52 @@ static bool read_value(JsonObjectConst data, DateTimeValue &value) {
 void DatetimeTile::create(const tessera::TileContext &c) {
   entity_ = roomy::text(std::string(c.entity ? c.entity : ""));
   title_ = roomy::text(std::string(c.name ? c.name : ""));
+  custom_text_ = roomy::text(std::string(c.options["custom_text"] | ""));
   tile_ = c.tile;
-  width_ = c.width;
-  title_height_ = ui::line_height(Font::BODY);
-  value_height_ = std::max(1, c.height - title_height_);
+  height_ = c.height;
+  line_height_ = ui::line_height(Font::BODY);
+  const std::string date_format = c.options["date_format"] | "dmy_dot";
+  if (date_format == "ymd_dash") date_format_ = DateFormat::YMD_DASH;
+  else if (date_format == "mdy_slash") date_format_ = DateFormat::MDY_SLASH;
+  else if (date_format == "dmy_slash") date_format_ = DateFormat::DMY_SLASH;
+  twelve_hour_ = std::strcmp(c.options["time_format"] | "24", "12") == 0;
+  seconds_ = c.options["seconds"] | false;
+  large_ = std::strcmp(c.options["display"] | "name_value", "large") == 0;
+  const std::string subtitle = c.options["second_line"] | "automatic";
+  custom_subtitle_ = subtitle == "custom";
+  show_subtitle_ = custom_subtitle_ ? !custom_text_.empty() : large_ && subtitle == "automatic";
+  if (height_ < line_height_ * (large_ ? 2 : 3)) show_subtitle_ = false;
+  roll_name_ = c.options["roll_name"] | false;
+  roll_second_ = c.options["roll_second"] | false;
+  view_only_ = std::strcmp(c.options["tap"] | "automatic", "view_only") == 0;
+
+  std::string icon_name = c.options["icon"] | "";
+  if (icon_name.compare(0, 4, "mdi:") == 0) icon_name.erase(0, 4);
+  const uint32_t icon = icon_name.empty() ? 0 : tile_icon::named(icon_name);
+  if (!icon_name.empty() && !icon) ESP_LOGW(TAG, "Icon '%s' is not in Tessera's screen font", icon_name.c_str());
+  const std::string glyph = ui::icon(icon);
+  if (icon && ui::covers(glyph, Font::ICON_SMALL) && ui::line_height(Font::ICON_SMALL) <= height_)
+    text_x_ = ui::text_width(glyph, Font::ICON_SMALL) + ui::px(4);
+  else if (icon)
+    ESP_LOGW(TAG, "Icon '%s' cannot be displayed on this tile", icon_name.c_str());
+  width_ = std::max(1, c.width - text_x_);
+  ui::set_card_color((c.options["pastel"] | false) ? tessera::CardColor::BLUE : tessera::CardColor::NONE);
 
   title_label_ = ui::label(c.parent, Font::BODY, theme::MUTED);
   value_label_ = ui::text(c.parent, Font::BODY, theme::INK);
   second_label_ = ui::text(c.parent, Font::BODY, theme::INK);
-  lv_obj_set_width(title_label_, c.width);
-  lv_obj_set_width(value_label_, c.width);
-  lv_obj_set_width(second_label_, c.width);
-  lv_obj_set_height(value_label_, value_height_);
-  lv_obj_set_height(second_label_, value_height_);
-  lv_obj_set_pos(value_label_, 0, title_height_);
+  subtitle_label_ = ui::label(c.parent, Font::BODY, theme::MUTED);
+  icon_label_ = ui::label(c.parent, Font::ICON_SMALL, theme::INK);
+  for (auto *label : {title_label_, value_label_, second_label_, subtitle_label_})
+    lv_obj_set_width(label, width_);
+  lv_obj_set_pos(title_label_, text_x_, 0);
+  lv_obj_set_pos(value_label_, text_x_, large_ ? 0 : line_height_);
+  lv_obj_set_width(icon_label_, text_x_);
+  ui::set_text(icon_label_, text_x_ ? glyph : "");
+  ui::marquee(title_label_, roll_name_);
+  ui::marquee(subtitle_label_, custom_subtitle_ ? roll_second_ : roll_name_);
+  if (large_) lv_obj_add_flag(title_label_, LV_OBJ_FLAG_HIDDEN);
+  if (!show_subtitle_) lv_obj_add_flag(subtitle_label_, LV_OBJ_FLAG_HIDDEN);
   lv_obj_add_flag(second_label_, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -55,19 +88,27 @@ void DatetimeTile::on_state(JsonObjectConst data) {
   else if (!read_value(data, value))
     message = "invalid";
   available_ = message == nullptr;
-  ui::set_text(title_label_, title_.empty() ? std::string(name) : roomy::plain(title_));
+  const std::string title = title_.empty() ? std::string(name) : roomy::plain(title_);
+  ui::set_text(title_label_, title);
+  ui::set_text(subtitle_label_, custom_subtitle_ ? roomy::plain(custom_text_) : title);
 
-  std::string text = message ? plugin_->text(message) : state;
+  char date[16] = "", time[20] = "";
+  if (available_ && value.has_date) value.format_date(date, sizeof(date), date_format_);
+  if (available_ && value.has_time) value.format_time(time, sizeof(time), twelve_hour_, seconds_);
+  std::string text = message ? plugin_->text(message)
+                             : std::string(date) + (value.has_date && value.has_time ? " " : "") + time;
+  const int value_top = large_ ? 0 : line_height_;
+  const int value_height = std::max(1, height_ - value_top - (show_subtitle_ ? line_height_ : 0));
   Font chosen = Font::BODY;
   bool split = false;
   int best_height = 0;
-  const size_t space = available_ && value.has_date && value.has_time ? text.find(' ') : std::string::npos;
+  const size_t space = available_ && value.has_date && value.has_time ? std::strlen(date) : std::string::npos;
   if (available_) {
     for (Font font : {Font::VALUE, Font::HEADLINE, Font::TITLE, Font::BODY_LARGE, Font::BODY}) {
       const int line = ui::line_height(font);
       if (line <= 0 || !ui::covers(text, font)) continue;
-      const bool single_fits = line <= value_height_ && ui::text_width(text, font) <= width_;
-      const bool split_fits = space != std::string::npos && 2 * line <= value_height_ &&
+      const bool single_fits = line <= value_height && ui::text_width(text, font) <= width_;
+      const bool split_fits = space != std::string::npos && 2 * line <= value_height &&
                               ui::text_width(text.substr(0, space), font) <= width_ &&
                               ui::text_width(text.substr(space + 1), font) <= width_;
       if ((single_fits || split_fits) && (line > best_height || (line == best_height && single_fits && split))) {
@@ -77,29 +118,34 @@ void DatetimeTile::on_state(JsonObjectConst data) {
       }
     }
   }
+  ui::marquee(value_label_, roll_second_ && !large_ && !split);
   ui::set_font(value_label_, chosen);
-  lv_obj_set_height(value_label_, split ? best_height : value_height_);
+  lv_obj_set_height(value_label_, best_height ? best_height : value_height);
   ui::set_text(value_label_, split ? text.substr(0, space) : text);
   if (split) {
     ui::set_font(second_label_, chosen);
-    lv_obj_set_height(second_label_, value_height_ - best_height);
-    lv_obj_set_pos(second_label_, 0, title_height_ + best_height);
+    lv_obj_set_height(second_label_, best_height);
+    lv_obj_set_pos(second_label_, text_x_, value_top + best_height);
     ui::set_text(second_label_, text.substr(space + 1));
     lv_obj_remove_flag(second_label_, LV_OBJ_FLAG_HIDDEN);
   } else {
     lv_obj_add_flag(second_label_, LV_OBJ_FLAG_HIDDEN);
   }
+  const int used_height = best_height ? best_height * (split ? 2 : 1) : value_height;
+  lv_obj_set_pos(subtitle_label_, text_x_, value_top + std::min(value_height, used_height));
 }
 
 void DatetimeTile::on_theme() {
   ui::set_color(title_label_, theme::MUTED);
   ui::set_color(value_label_, theme::INK);
   ui::set_color(second_label_, theme::INK);
+  ui::set_color(subtitle_label_, theme::MUTED);
+  ui::set_color(icon_label_, theme::INK);
 }
 
 void DatetimeTile::on_tap() {
-  if (!available_) return;
-  if (!tessera::open_card(plugin_->plugin_id(), "editor", roomy::plain(entity_), tile_))
+  if (!available_ || view_only_) return;
+  if (!plugin_->open_editor(roomy::plain(entity_), tile_, twelve_hour_))
     ESP_LOGW(TAG, "Could not open date/time editor");
 }
 
@@ -130,31 +176,42 @@ void DatetimeCard::open(const tessera::CardContext &c) {
   }
   hour_label_ = ui::label(c.parent, Font::BODY, theme::MUTED);
   minute_label_ = ui::label(c.parent, Font::BODY, theme::MUTED);
+  period_label_ = ui::label(c.parent, Font::BODY, theme::MUTED);
   lv_obj_set_style_text_align(hour_label_, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_align(minute_label_, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_style_text_align(period_label_, LV_TEXT_ALIGN_CENTER, 0);
   ui::set_text(hour_label_, plugin_->text("hour"));
   ui::set_text(minute_label_, plugin_->text("minute"));
+  ui::set_text(period_label_, "AM / PM");
 
   static const char hours[] =
       "00\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23";
+  static const char hours12[] = "12\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10\n11";
   static const char minutes[] =
       "00\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19"
       "\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n34\n35\n36\n37\n38\n39"
       "\n40\n41\n42\n43\n44\n45\n46\n47\n48\n49\n50\n51\n52\n53\n54\n55\n56\n57\n58\n59";
   hour_ = lv_dropdown_create(c.parent);
   minute_ = lv_dropdown_create(c.parent);
-  lv_dropdown_set_options_static(hour_, hours);
+  period_ = lv_dropdown_create(c.parent);
+  lv_dropdown_set_options_static(hour_, twelve_hour_ ? hours12 : hours);
   lv_dropdown_set_options_static(minute_, minutes);
+  lv_dropdown_set_options_static(period_, "AM\nPM");
   lv_dropdown_set_symbol(hour_, nullptr);
   lv_dropdown_set_symbol(minute_, nullptr);
+  lv_dropdown_set_symbol(period_, nullptr);
   hour_arrow_ = ui::label(hour_, Font::BODY, theme::INK);
   minute_arrow_ = ui::label(minute_, Font::BODY, theme::INK);
+  period_arrow_ = ui::label(period_, Font::BODY, theme::INK);
   ui::set_text(hour_arrow_, "v");
   ui::set_text(minute_arrow_, "v");
+  ui::set_text(period_arrow_, "v");
   lv_obj_align(hour_arrow_, LV_ALIGN_RIGHT_MID, -ui::px(4), 0);
   lv_obj_align(minute_arrow_, LV_ALIGN_RIGHT_MID, -ui::px(4), 0);
+  lv_obj_align(period_arrow_, LV_ALIGN_RIGHT_MID, -ui::px(4), 0);
   lv_obj_add_event_cb(hour_, time_changed, LV_EVENT_VALUE_CHANGED, this);
   lv_obj_add_event_cb(minute_, time_changed, LV_EVENT_VALUE_CHANGED, this);
+  lv_obj_add_event_cb(period_, time_changed, LV_EVENT_VALUE_CHANGED, this);
   layout();
   on_theme();
   paint();
@@ -195,17 +252,22 @@ void DatetimeCard::layout() {
     lv_obj_set_pos(weekdays_[i], x, header_height_);
     lv_obj_set_width(weekdays_[i], w);
   }
-  const int dropdown_width = std::max(1, (width_ - 3 * gap) / 2);
+  const int count = twelve_hour_ ? 3 : 2;
+  const int dropdown_width = std::max(1, (width_ - (count + 1) * gap) / count);
   const int dropdown_height = std::max(header_height_, line + 2 * gap);
   const int time_y = std::max(line + gap, (footer_top_ - dropdown_height + line) / 2);
   lv_obj_set_pos(hour_label_, gap, time_y - line);
   lv_obj_set_pos(minute_label_, 2 * gap + dropdown_width, time_y - line);
+  lv_obj_set_pos(period_label_, 3 * gap + 2 * dropdown_width, time_y - line);
   lv_obj_set_width(hour_label_, dropdown_width);
   lv_obj_set_width(minute_label_, dropdown_width);
+  lv_obj_set_width(period_label_, dropdown_width);
   lv_obj_set_pos(hour_, gap, time_y);
   lv_obj_set_pos(minute_, 2 * gap + dropdown_width, time_y);
+  lv_obj_set_pos(period_, 3 * gap + 2 * dropdown_width, time_y);
   lv_obj_set_size(hour_, dropdown_width, dropdown_height);
   lv_obj_set_size(minute_, dropdown_width, dropdown_height);
+  lv_obj_set_size(period_, dropdown_width, dropdown_height);
 }
 
 void DatetimeCard::on_state(JsonObjectConst data) {
@@ -239,8 +301,13 @@ void DatetimeCard::time_changed(lv_event_t *event) {
   auto *card = static_cast<DatetimeCard *>(lv_event_get_user_data(event));
   auto *dropdown = static_cast<lv_obj_t *>(lv_event_get_target(event));
   if (!card->ready_) return;
-  if (dropdown == card->hour_) card->value_.hour = lv_dropdown_get_selected(dropdown);
+  if (dropdown == card->hour_) {
+    const int selected = lv_dropdown_get_selected(dropdown);
+    card->value_.hour = card->twelve_hour_ ? DateTimeValue::hour_from_12(selected, card->value_.hour >= 12) : selected;
+  }
   if (dropdown == card->minute_) card->value_.minute = lv_dropdown_get_selected(dropdown);
+  if (dropdown == card->period_)
+    card->value_.hour = DateTimeValue::hour_from_12(card->value_.hour, lv_dropdown_get_selected(dropdown) == 1);
   card->message_ = nullptr;
   ui::set_text(card->footer_label_, card->plugin_->text("save"));
 }
@@ -255,15 +322,19 @@ void DatetimeCard::paint() {
   show(footer_, ready_ && !years);
   show(hour_label_, time);
   show(minute_label_, time);
+  show(period_label_, time && twelve_hour_);
   if (!time) {
     lv_dropdown_close(hour_);
     lv_dropdown_close(minute_);
+    lv_dropdown_close(period_);
   }
   show(hour_, time);
   show(minute_, time);
+  show(period_, time && twelve_hour_);
   if (time) {
-    lv_dropdown_set_selected(hour_, value_.hour);
+    lv_dropdown_set_selected(hour_, twelve_hour_ ? value_.hour % 12 : value_.hour);
     lv_dropdown_set_selected(minute_, value_.minute);
+    lv_dropdown_set_selected(period_, value_.hour >= 12 ? 1 : 0);
   }
   const char *footer_text = calendar && value_.has_time ? "next" : "save";
   if (message_ && std::strcmp(message_, "send_failed") == 0) footer_text = "send_failed";
@@ -329,10 +400,12 @@ void DatetimeCard::on_theme() {
   ui::set_fill(selected_day_, Tone::ACCENT, theme::ACCENT);
   ui::set_color(hour_label_, theme::MUTED);
   ui::set_color(minute_label_, theme::MUTED);
+  ui::set_color(period_label_, theme::MUTED);
   ui::set_color(hour_arrow_, theme::INK);
   ui::set_color(minute_arrow_, theme::INK);
+  ui::set_color(period_arrow_, theme::INK);
   for (auto *weekday : weekdays_) ui::set_color(weekday, theme::MUTED);
-  for (auto *dropdown : {hour_, minute_}) {
+  for (auto *dropdown : {hour_, minute_, period_}) {
     lv_obj_set_style_text_font(dropdown, ui::font(Font::BODY), 0);
     lv_obj_set_style_text_color(dropdown, ui::color(theme::INK), 0);
     lv_obj_set_style_bg_color(dropdown, ui::color(theme::BUTTON), 0);
@@ -419,7 +492,14 @@ void DatetimeCard::save() {
 
 void DatetimeInput::setup() {
   add_tile("datetime", [this]() { return new DatetimeTile(this); });
-  add_card("editor", [this]() { return new DatetimeCard(this); }, true);
+  add_card("editor", [this]() { return new DatetimeCard(this, editor_twelve_hour_); }, true);
+}
+
+bool DatetimeInput::open_editor(const std::string &entity, int tile, bool twelve_hour) {
+  editor_twelve_hour_ = twelve_hour;
+  const bool opened = tessera::open_card(plugin_id(), "editor", entity, tile);
+  editor_twelve_hour_ = false;
+  return opened;
 }
 
 }  // namespace esphome::datetime_input

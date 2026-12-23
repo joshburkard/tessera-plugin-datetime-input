@@ -6,6 +6,7 @@
 namespace esphome::datetime_input {
 
 enum class Field { YEAR, MONTH, DAY, HOUR, MINUTE, SECOND };
+enum class DateFormat { DMY_DOT, YMD_DASH, MDY_SLASH, DMY_SLASH };
 
 struct DateTimeValue {
   int year = 1;
@@ -105,6 +106,29 @@ struct DateTimeValue {
       std::snprintf(out, size, "%04d-%02d-%02d", year, month, day);
     else
       std::snprintf(out, size, "%02d:%02d:%02d", hour, minute, second);
+  }
+
+  void format_date(char *out, size_t size, DateFormat format) const {
+    switch (format) {
+      case DateFormat::DMY_DOT: std::snprintf(out, size, "%02d.%02d.%04d", day, month, year); break;
+      case DateFormat::YMD_DASH: std::snprintf(out, size, "%04d-%02d-%02d", year, month, day); break;
+      case DateFormat::MDY_SLASH: std::snprintf(out, size, "%02d/%02d/%04d", month, day, year); break;
+      case DateFormat::DMY_SLASH: std::snprintf(out, size, "%02d/%02d/%04d", day, month, year); break;
+    }
+  }
+
+  void format_time(char *out, size_t size, bool twelve_hour, bool seconds) const {
+    const int display_hour = twelve_hour ? (hour % 12 == 0 ? 12 : hour % 12) : hour;
+    if (seconds)
+      std::snprintf(out, size, "%02d:%02d:%02d%s", display_hour, minute, second,
+                    twelve_hour ? (hour < 12 ? " AM" : " PM") : "");
+    else
+      std::snprintf(out, size, "%02d:%02d%s", display_hour, minute,
+                    twelve_hour ? (hour < 12 ? " AM" : " PM") : "");
+  }
+
+  static int hour_from_12(int selected_hour, bool pm) {
+    return selected_hour % 12 + (pm ? 12 : 0);
   }
 };
 

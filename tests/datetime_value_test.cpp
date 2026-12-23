@@ -4,6 +4,7 @@
 #include <cstring>
 
 using esphome::datetime_input::DateTimeValue;
+using esphome::datetime_input::DateFormat;
 using esphome::datetime_input::Field;
 
 static void is(const DateTimeValue &value, const char *expected) {
@@ -43,6 +44,31 @@ int main() {
   assert(!value.parse("07:30", false, true));
   assert(!value.parse("2026-12-22T07:30:15", true, true));
   assert(!value.parse("2026-12-22", false, false));
+
+  char formatted[24];
+  assert(value.parse("2026-12-22 00:07:15", true, true));
+  value.format_date(formatted, sizeof(formatted), DateFormat::DMY_DOT);
+  assert(std::strcmp(formatted, "22.12.2026") == 0);
+  value.format_date(formatted, sizeof(formatted), DateFormat::YMD_DASH);
+  assert(std::strcmp(formatted, "2026-12-22") == 0);
+  value.format_date(formatted, sizeof(formatted), DateFormat::MDY_SLASH);
+  assert(std::strcmp(formatted, "12/22/2026") == 0);
+  value.format_date(formatted, sizeof(formatted), DateFormat::DMY_SLASH);
+  assert(std::strcmp(formatted, "22/12/2026") == 0);
+  value.format_time(formatted, sizeof(formatted), false, false);
+  assert(std::strcmp(formatted, "00:07") == 0);
+  value.format_time(formatted, sizeof(formatted), true, false);
+  assert(std::strcmp(formatted, "12:07 AM") == 0);
+  value.hour = 12;
+  value.format_time(formatted, sizeof(formatted), true, true);
+  assert(std::strcmp(formatted, "12:07:15 PM") == 0);
+  value.hour = 23;
+  value.format_time(formatted, sizeof(formatted), true, false);
+  assert(std::strcmp(formatted, "11:07 PM") == 0);
+  assert(DateTimeValue::hour_from_12(12, false) == 0);
+  assert(DateTimeValue::hour_from_12(12, true) == 12);
+  assert(DateTimeValue::hour_from_12(11, true) == 23);
+  is(value, "2026-12-22 23:07:15");
 
   assert(DateTimeValue::first_weekday(2026, 12) == 1);
   assert(DateTimeValue::first_weekday(2024, 2) == 3);
