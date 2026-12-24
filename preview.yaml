@@ -15,27 +15,27 @@ tiles:
     name: 12-hour alarm
     entity: input_datetime.alarm
     sizes: [1x1, 2x1]
-    options: { display: large, time_format: "12", seconds: true, icon: "mdi:calendar", pastel_color: blue }
+    options: { display: large, time_format: "12", seconds: true, pastel_color: blue }
   - tile: datetime
     name: Normal alarm
     entity: input_datetime.alarm
     sizes: [1x1, 2x1, 2x2]
-    options: { icon_choice: alarm, pastel_color: green }
+    options: { pastel_color: green }
   - tile: datetime
     name: Large alarm
     entity: input_datetime.alarm
     sizes: [1x1, 2x1, 2x2]
-    options: { display: name_value, icon_choice: none, pastel_color: pink }
+    options: { display: name_value, pastel_color: pink }
   - tile: datetime
     name: Large alarm
     entity: input_datetime.alarm
     sizes: [1x1, 2x1, 2x2]
-    options: { display: large, icon_choice: none, pastel_color: pink }
+    options: { display: large, pastel_color: pink }
   - tile: datetime
     name: Different title
     entity: input_datetime.alarm
     sizes: [1x1]
-    options: { display: large, icon_choice: none, pastel_color: pink }
+    options: { display: large, pastel_color: pink }
   - tile: datetime
     name: View-only date
     entity: input_datetime.date

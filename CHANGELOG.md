@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4
+
+- Remove tile icons and the dependency on Tessera's internal icon table.
+- Move the 12-hour picker and tile period labels into translations.
+
 ## 0.2.3
 
 - Allow Tessera to build a browser preview module for catalogue releases.

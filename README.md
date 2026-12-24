@@ -22,7 +22,6 @@ The tile follows Home Assistant's confirmed state. If the entity changes while t
 - **Display:** show the name above the value, or show a large value without the name.
 - **Rolling:** independently roll a long name or value.
 - **On tap:** automatic and open control open the editor; view only disables editing.
-- **Icon:** select an icon or none. For another icon, choose **Custom icon or none** and enter its MDI name in **Custom icon**. Only icons included in Tessera's screen font can be displayed; an unsupported name is logged on the screen.
 - **Pastel background:** select a color or none. If you used the previous blue-background toggle, select **Blue** again.
 - **Date format:** `dd.MM.yyyy` (default), `yyyy-MM-dd`, `MM/dd/yyyy`, or `dd/MM/yyyy`.
 - **Time format:** 24-hour `HH:mm` (default), or 12-hour with AM/PM. Optionally show seconds.
@@ -32,3 +31,5 @@ Formats are per tile: Home Assistant's per-user frontend preferences are not pro
 For catalogue releases, Tessera builds the module for supported Screen Manager previews. Plugins installed directly by GitHub link use the fallback preview instead. A local test plugin can provide its own compatible module at `.preview/datetime_input.wasm`.
 
 Requires a Tessera firmware with plugin API 0.30 or later and ESPHome 2026.6.2 or later. Test the plugin on your screen before relying on it.
+
+The plugin has been run on the CYD 2.8-inch (ESP32-2432S028) and Waveshare 4-inch 480×480 (ESP32-S3-Touch-LCD-4) screens.
