@@ -29,10 +29,10 @@ class DatetimeTile : public tessera::Tile {
   DatetimeInput *plugin_;
   tessera::Text entity_, title_;
   DateFormat date_format_ = DateFormat::DMY_DOT;
-  int tile_ = -1, width_ = 0, height_ = 0, text_x_ = 0, line_height_ = 0;
+  int tile_ = -1, width_ = 0, height_ = 0, line_height_ = 0;
   bool available_ = false, twelve_hour_ = false, seconds_ = false, large_ = false;
   bool roll_name_ = false, roll_second_ = false, view_only_ = false;
-  lv_obj_t *title_label_{}, *value_label_{}, *second_label_{}, *icon_label_{};
+  lv_obj_t *title_label_{}, *value_label_{}, *second_label_{};
 };
 
 class DatetimeCard : public tessera::Card {

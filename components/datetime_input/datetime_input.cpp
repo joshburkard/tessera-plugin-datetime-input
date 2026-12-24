@@ -1,12 +1,6 @@
 #include "datetime_input.h"
 
 #include "esphome/core/log.h"
-// The screen build and the browser preview expose Tessera's icon table under different paths.
-#if __has_include("esphome/components/smart_display/tile_icon_names.h")
-#include "esphome/components/smart_display/tile_icon_names.h"
-#else
-#include "tile_icon_names.h"
-#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -58,31 +52,17 @@ void DatetimeTile::create(const tessera::TileContext &c) {
   roll_second_ = c.options["roll_second"] | false;
   view_only_ = std::strcmp(c.options["tap"] | "automatic", "view_only") == 0;
 
-  std::string icon_name = c.options["icon_choice"] | "legacy";
-  if (icon_name == "legacy") icon_name = c.options["icon"] | "";
-  else if (icon_name == "none") icon_name.clear();
-  if (icon_name.compare(0, 4, "mdi:") == 0) icon_name.erase(0, 4);
-  const uint32_t icon = icon_name.empty() ? 0 : tile_icon::named(icon_name);
-  if (!icon_name.empty() && !icon) ESP_LOGW(TAG, "Icon '%s' is not in Tessera's screen font", icon_name.c_str());
-  const std::string glyph = ui::icon(icon);
-  if (icon && ui::covers(glyph, Font::ICON_SMALL) && ui::line_height(Font::ICON_SMALL) <= height_)
-    text_x_ = ui::text_width(glyph, Font::ICON_SMALL) + ui::px(4);
-  else if (icon)
-    ESP_LOGW(TAG, "Icon '%s' cannot be displayed on this tile", icon_name.c_str());
-  width_ = std::max(1, c.width - text_x_);
+  width_ = std::max(1, c.width);
   const std::string color = c.options["pastel_color"] | "none";
   ui::set_card_color(card_color(color));
 
   title_label_ = ui::label(c.parent, Font::BODY, theme::MUTED);
   value_label_ = ui::text(c.parent, Font::BODY, theme::INK);
   second_label_ = ui::text(c.parent, Font::BODY, theme::INK);
-  icon_label_ = ui::label(c.parent, Font::ICON_SMALL, theme::INK);
   for (auto *label : {title_label_, value_label_, second_label_})
     lv_obj_set_width(label, width_);
-  lv_obj_set_pos(title_label_, text_x_, 0);
-  lv_obj_set_pos(value_label_, text_x_, large_ ? 0 : line_height_);
-  lv_obj_set_width(icon_label_, text_x_);
-  ui::set_text(icon_label_, text_x_ ? glyph : "");
+  lv_obj_set_pos(title_label_, 0, 0);
+  lv_obj_set_pos(value_label_, 0, large_ ? 0 : line_height_);
   ui::marquee(title_label_, roll_name_);
   if (large_) lv_obj_add_flag(title_label_, LV_OBJ_FLAG_HIDDEN);
   lv_obj_add_flag(second_label_, LV_OBJ_FLAG_HIDDEN);
@@ -105,11 +85,13 @@ void DatetimeTile::on_state(JsonObjectConst data) {
   const std::string title = title_.empty() ? std::string(name) : roomy::plain(title_);
   ui::set_text(title_label_, title);
 
-  char date[16] = "", time[20] = "";
+  char date[16] = "";
   if (available_ && value.has_date) value.format_date(date, sizeof(date), date_format_);
-  if (available_ && value.has_time) value.format_time(time, sizeof(time), twelve_hour_, seconds_);
+  std::string time_text;
+  if (available_ && value.has_time)
+    time_text = value.format_time(twelve_hour_, seconds_, plugin_->text(value.hour < 12 ? "period_am" : "period_pm"));
   std::string text = message ? plugin_->text(message)
-                             : std::string(date) + (value.has_date && value.has_time ? " " : "") + time;
+                             : std::string(date) + (value.has_date && value.has_time ? " " : "") + time_text;
   const int value_top = large_ ? 0 : line_height_;
   const int value_height = std::max(1, height_ - value_top);
   Font chosen = Font::BODY;
@@ -138,7 +120,7 @@ void DatetimeTile::on_state(JsonObjectConst data) {
   if (split) {
     ui::set_font(second_label_, chosen);
     lv_obj_set_height(second_label_, best_height);
-    lv_obj_set_pos(second_label_, text_x_, value_top + best_height);
+    lv_obj_set_pos(second_label_, 0, value_top + best_height);
     ui::set_text(second_label_, text.substr(space + 1));
     lv_obj_remove_flag(second_label_, LV_OBJ_FLAG_HIDDEN);
   } else {
@@ -150,7 +132,6 @@ void DatetimeTile::on_theme() {
   ui::set_color(title_label_, theme::MUTED);
   ui::set_color(value_label_, theme::INK);
   ui::set_color(second_label_, theme::INK);
-  ui::set_color(icon_label_, theme::INK);
 }
 
 void DatetimeTile::on_tap() {
@@ -192,7 +173,7 @@ void DatetimeCard::open(const tessera::CardContext &c) {
   lv_obj_set_style_text_align(period_label_, LV_TEXT_ALIGN_CENTER, 0);
   ui::set_text(hour_label_, plugin_->text("hour"));
   ui::set_text(minute_label_, plugin_->text("minute"));
-  ui::set_text(period_label_, "AM / PM");
+  ui::set_text(period_label_, plugin_->text("period_label"));
 
   static const char hours[] =
       "00\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23";
@@ -206,7 +187,8 @@ void DatetimeCard::open(const tessera::CardContext &c) {
   period_ = lv_dropdown_create(c.parent);
   lv_dropdown_set_options_static(hour_, twelve_hour_ ? hours12 : hours);
   lv_dropdown_set_options_static(minute_, minutes);
-  lv_dropdown_set_options_static(period_, "AM\nPM");
+  const std::string periods = std::string(plugin_->text("period_am")) + "\n" + plugin_->text("period_pm");
+  lv_dropdown_set_options(period_, periods.c_str());
   lv_dropdown_set_symbol(hour_, nullptr);
   lv_dropdown_set_symbol(minute_, nullptr);
   lv_dropdown_set_symbol(period_, nullptr);

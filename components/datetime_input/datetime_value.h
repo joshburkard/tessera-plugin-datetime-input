@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace esphome::datetime_input {
 
@@ -117,14 +118,16 @@ struct DateTimeValue {
     }
   }
 
-  void format_time(char *out, size_t size, bool twelve_hour, bool seconds) const {
+  std::string format_time(bool twelve_hour, bool seconds, const char *period) const {
+    char out[16];
     const int display_hour = twelve_hour ? (hour % 12 == 0 ? 12 : hour % 12) : hour;
     if (seconds)
-      std::snprintf(out, size, "%02d:%02d:%02d%s", display_hour, minute, second,
-                    twelve_hour ? (hour < 12 ? " AM" : " PM") : "");
+      std::snprintf(out, sizeof(out), "%02d:%02d:%02d", display_hour, minute, second);
     else
-      std::snprintf(out, size, "%02d:%02d%s", display_hour, minute,
-                    twelve_hour ? (hour < 12 ? " AM" : " PM") : "");
+      std::snprintf(out, sizeof(out), "%02d:%02d", display_hour, minute);
+    std::string result(out);
+    if (twelve_hour) result += std::string(" ") + period;
+    return result;
   }
 
   static int hour_from_12(int selected_hour, bool pm) {
