@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+
+- Regenerate the catalogue image with Tessera's official tool.
+
 ## 0.2.4
 
 - Remove tile icons and the dependency on Tessera's internal icon table.
